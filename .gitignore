@@ -1,0 +1,10 @@
+/target
+
+# Written by `morpheus build`
+/stemlib/*/endtables/ascii/
+/stemlib/*/endtables/indices/
+/stemlib/*/endtables/out/
+/stemlib/*/derivs/ascii/
+/stemlib/*/derivs/indices/
+/stemlib/*/derivs/out/
+/stemlib/*/steminds/

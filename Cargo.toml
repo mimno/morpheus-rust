@@ -1,0 +1,9 @@
+[package]
+name = "morpheus"
+version = "0.1.0"
+edition = "2021"
+description = "Morphological analyzer for Ancient Greek and Latin: a Rust port of the Perseus Morpheus parser"
+publish = false
+
+[profile.release]
+debug = 1
