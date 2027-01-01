@@ -1,0 +1,13 @@
+{
+  "name": "morpheus-web",
+  "version": "0.1.0",
+  "description": "Morphological analysis of Ancient Greek and Latin in the browser",
+  "type": "module",
+  "exports": { ".": { "types": "./morpheus.d.ts", "default": "./morpheus.js" }, "./dist/*": "./dist/*" },
+  "types": "./morpheus.d.ts",
+  "files": ["morpheus.js", "morpheus.d.ts", "dist"],
+  "sideEffects": false,
+  "license": "CC-BY-SA-3.0-US",
+  "repository": "github:mimno/morpheus-rust",
+  "scripts": { "build": "tools/build.sh", "test": "node --test test/*.test.js" }
+}

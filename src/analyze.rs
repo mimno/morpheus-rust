@@ -1061,6 +1061,7 @@ impl<'a> Analyzer<'a> {
         for piece in [&form.preverb, &form.stem, &form.ending] {
             a.flags.add_all(piece.flags);
         }
+        a.entry = form.lemma;
         a.lemma = self.compound_lemma(form);
 
         if form.preverb.has(APOCOPE) && word.dialect & HOMERIC != 0 {

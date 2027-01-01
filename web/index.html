@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morpheus</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 1.05rem/1.6 Georgia, serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  textarea { width: 100%; box-sizing: border-box; font: inherit; }
+  #text span { cursor: pointer; border-radius: 3px; }
+  #text span:hover, #text .on { background: color-mix(in srgb, Highlight 30%, transparent); }
+  #text .unknown { text-decoration: underline dotted; text-underline-offset: 4px; }
+  #text { font-size: 1.3rem; white-space: pre-wrap; }
+  li small { opacity: .7; }
+</style>
+<h1>Morpheus</h1>
+<p>
+  <label><input type="radio" name="language" value="greek" checked> Greek</label>
+  <label><input type="radio" name="language" value="latin"> Latin</label>
+  <span id="status" role="status"></span>
+</p>
+<textarea id="input" rows="3" aria-label="Text to analyze"></textarea>
+<p id="text"></p>
+<ul id="result" aria-live="polite"></ul>
+<script type="module">
+  import { load } from './morpheus.js';
+
+  const samples = {
+    greek: 'Μῆνιν ἄειδε, θεά, Πηληϊάδεω Ἀχιλῆος οὐλομένην, ἣ μυρί’ Ἀχαιοῖς ἄλγε’ ἔθηκε',
+    latin: 'Arma virumque cano, Troiae qui primus ab oris Italiam fato profugus Laviniaque venit litora',
+  };
+  const $ = (id) => document.getElementById(id);
+  const loaded = {};
+  let language = 'greek';
+
+  function show() {
+    const analyzer = loaded[language].ready;
+    $('result').replaceChildren();
+    $('text').replaceChildren(...$('input').value.split(/([\p{L}\p{M}]+['’ʼ]?)/u).map((s, i) => {
+      if (i % 2 === 0 || !analyzer) return s;
+      const span = document.createElement('span');
+      span.textContent = s;
+      span.tabIndex = 0;
+      span.classList.toggle('unknown', !analyzer.analyze(s).length);
+      span.onclick = span.onfocus = () => {
+        document.querySelector('#text .on')?.classList.remove('on');
+        span.classList.add('on');
+        $('result').replaceChildren(...analyzer.analyze(s).map((a) => {
+          const li = document.createElement('li');
+          const b = document.createElement('b');
+          b.textContent = a.lemma;
+          const grammar = [a.pos, a.person && `person ${a.person}`, a.tense, a.mood, a.voice,
+            a.gender?.join('/'), a.case?.join('/'), a.number, a.degree];
+          const small = document.createElement('small');
+          small.textContent = [...a.dialects, ...a.features].join(', ');
+          li.append(b, ' ', grammar.filter(Boolean).join(', '), ' ', small);
+          return li;
+        }));
+      };
+      return span;
+    }));
+  }
+
+  async function choose(next) {
+    language = next;
+    $('input').value = samples[next];
+    $('input').lang = $('text').lang = next === 'greek' ? 'grc' : 'la';
+    const state = (loaded[next] ??= {});
+    show();
+    if (state.ready) return;
+    $('status').textContent = 'Loading…';
+    try {
+      state.ready = await load(next);
+    } catch (e) {
+      $('status').textContent = e.message;
+      delete loaded[next];
+      return;
+    }
+    $('status').textContent = '';
+    if (language === next) show();
+  }
+
+  $('input').oninput = show;
+  for (const radio of document.getElementsByName('language')) radio.onchange = () => choose(radio.value);
+  const checked = document.querySelector('[name=language]:checked').value;
+  choose(checked);
+</script>
+</html>

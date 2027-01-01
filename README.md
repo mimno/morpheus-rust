@@ -22,6 +22,11 @@ the C programs put them. They have the same format, so either version can use a
 library that the other has built. Run it again after changing a source file.
 `morpheus --help` lists the options.
 
+## In the browser
+
+[`web`](web) has a JavaScript library for Greek and Latin that needs no server, with
+stems chosen to cover most running words in a small download.
+
 ## Differences from the C version
 
 The analyses are the same. What changes is around them:

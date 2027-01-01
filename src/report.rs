@@ -25,7 +25,7 @@ pub enum Format {
 
 /// Analyses whose lemma is spelled `preverb-verb` were put together by rule.
 /// They are left out if there are others.
-fn preferred(found: &[GkWord]) -> Vec<&GkWord> {
+pub fn preferred(found: &[GkWord]) -> Vec<&GkWord> {
     let is_compound = |a: &GkWord| a.lemma.contains(&b'-');
     let all = found.iter().all(is_compound);
     found.iter().filter(|a| all || !is_compound(a)).collect()

@@ -56,7 +56,21 @@ pub struct StemIndex {
 
 impl StemIndex {
     pub fn new(data: Vec<u8>, sparse: &[u8]) -> StemIndex {
-        let mut tags: Vec<_> = sparse
+        let mut index = StemIndex::with_tags(data, sparse);
+        // The original counts records as if they were 16 bytes long. Keys past
+        // that point are found from the last one it keeps.
+        index.tags.truncate(sparse.len() / 16);
+        index
+    }
+
+    /// Make the sparse index as well.
+    pub fn build(data: Vec<u8>) -> StemIndex {
+        let sparse = sparse_index(&data);
+        StemIndex::with_tags(data, &sparse)
+    }
+
+    fn with_tags(data: Vec<u8>, sparse: &[u8]) -> StemIndex {
+        let tags = sparse
             .chunks_exact(KEY + 4)
             .map(|r| {
                 let mut key = [0; KEY];
@@ -64,9 +78,6 @@ impl StemIndex {
                 (key, u32::from_le_bytes([r[8], r[9], r[10], r[11]]))
             })
             .collect();
-        // The original counts records as if they were 16 bytes long. Keys past
-        // that point are found from the last one it keeps.
-        tags.truncate(sparse.len() / 16);
         StemIndex { data, tags }
     }
 

@@ -247,6 +247,8 @@ impl DerefMut for Piece {
 pub struct GkWord {
     pub info: Info,
     pub lemma: Word,
+    /// The lemma as the stem index has it, without the preverbs of a compound.
+    pub entry: Word,
     pub preverb: Piece,
     pub augment: Piece,
     pub stem: Piece,

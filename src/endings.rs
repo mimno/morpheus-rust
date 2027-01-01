@@ -9,7 +9,7 @@ use crate::endfile;
 use crate::form::*;
 use crate::greek::*;
 use crate::index::{bare_ending, group_lines};
-use crate::keys::Target;
+use crate::keys::{Keys, Target};
 use crate::library::{write_file, Library};
 use crate::sort::qsort;
 use crate::text::*;
@@ -43,7 +43,15 @@ pub enum Group {
 }
 
 impl Group {
-    fn mask(self) -> u32 {
+    /// The file with the index of the endings of this group.
+    pub fn index(self) -> &'static str {
+        match self {
+            Group::Nominal => "endtables/indices/nendind",
+            Group::Verbal => "endtables/indices/vbendind",
+        }
+    }
+
+    pub fn mask(self) -> u32 {
         match self {
             Group::Nominal => NOUNSTEM | ADJSTEM,
             Group::Verbal => PPARTMASK,
@@ -335,7 +343,8 @@ fn hyphens_to_diaereses(w: &mut Word) {
     }
 }
 
-fn table_names(lib: &Library, group: Group) -> Vec<String> {
+/// The names of the stem types of a group.
+pub fn table_names(lib: &Library, group: Group) -> Vec<String> {
     let wanted = lib
         .keys
         .stemtypes
@@ -379,26 +388,22 @@ fn derivation_names(lib: &Library) -> io::Result<Vec<String>> {
 
 /// Index the compiled endings of a group of stem types by their spelling.
 pub fn index_endings(lib: &Library, group: Group) -> io::Result<()> {
+    let tables = table_names(lib, group);
+    let tables = tables
+        .iter()
+        .map(|name| read_table(lib, Table::Inflection, name));
+    write_file(&lib.path(group.index()), &ending_index(&lib.keys, tables))
+}
+
+/// The index of the endings in `tables`.
+pub fn ending_index(keys: &Keys, tables: impl Iterator<Item = Vec<Piece>>) -> Vec<u8> {
     let mut entries = Vec::new();
-    for name in table_names(lib, group) {
-        for e in read_table(lib, Table::Inflection, &name) {
-            if let Some(bare) = bare_ending(&e.text) {
-                let mut line = bare.to_vec();
-                line.push(b'\t');
-                line.extend_from_slice(lib.keys.stemtype_name(e.stemtype));
-                entries.push(line);
-            }
+    for e in tables.flatten() {
+        if let Some(bare) = bare_ending(&e.text) {
+            entries.push([&bare[..], b"\t", keys.stemtype_name(e.stemtype)].concat());
         }
     }
-    let name = if group == Group::Verbal {
-        "vbendind"
-    } else {
-        "nendind"
-    };
-    write_file(
-        &lib.path(&format!("endtables/indices/{name}")),
-        &group_lines(entries, true),
-    )
+    group_lines(entries, true)
 }
 
 /// Index the suffixes that form regular verbs.
@@ -433,7 +438,7 @@ pub fn index_derivations(lib: &Library) -> io::Result<()> {
     )
 }
 
-fn read_table(lib: &Library, table: Table, name: &str) -> Vec<Piece> {
+pub fn read_table(lib: &Library, table: Table, name: &str) -> Vec<Piece> {
     let data = lib.read(&format!("{}/out/{name}.out", table.dir()));
     data.and_then(|d| endfile::decode(&d)).unwrap_or_default()
 }

@@ -17,6 +17,8 @@ pub struct Library {
     pub lang: Lang,
     pub keys: Keys,
     dir: PathBuf,
+    /// The files of a library that is held in memory, instead of in `dir`.
+    memory: Option<HashMap<String, Vec<u8>>>,
     vowel_rules: OnceCell<Vec<Rule>>,
     consonant_rules: OnceCell<Vec<Rule>>,
     preverbs: OnceCell<Preverbs>,
@@ -53,16 +55,24 @@ impl Library {
             Lang::Latin => "Latin",
             Lang::Italian => "Italian",
         });
-        let rules = |name: &str| read_file(&dir.join("rule_files").join(name));
-        let keys = Keys::new(
-            &rules("stemtypes.table")?,
-            &rules("derivtypes.table")?,
-            &rules("domainlist.table")?,
-        );
-        Ok(Library {
+        Library::new(lang, dir, None)
+    }
+
+    /// A library made of the given files, which are named like those on disk.
+    pub fn in_memory(lang: Lang, files: HashMap<String, Vec<u8>>) -> io::Result<Library> {
+        Library::new(lang, PathBuf::new(), Some(files))
+    }
+
+    fn new(
+        lang: Lang,
+        dir: PathBuf,
+        memory: Option<HashMap<String, Vec<u8>>>,
+    ) -> io::Result<Library> {
+        let mut lib = Library {
             lang,
-            keys,
+            keys: Keys::new(b"", b"", b""),
             dir,
+            memory,
             vowel_rules: OnceCell::new(),
             consonant_rules: OnceCell::new(),
             preverbs: OnceCell::new(),
@@ -73,7 +83,36 @@ impl Library {
             verb_stems: OnceCell::new(),
             compound_verbs: OnceCell::new(),
             noun_stems: OnceCell::new(),
-        })
+        };
+        let rules = |name: &str| lib.read(&format!("rule_files/{name}"));
+        let keys = Keys::new(
+            &rules("stemtypes.table")?,
+            &rules("derivtypes.table")?,
+            &rules("domainlist.table")?,
+        );
+        lib.keys = keys;
+        Ok(lib)
+    }
+
+    /// Add a file to a library that is held in memory.
+    pub fn add_file(&mut self, name: &str, data: Vec<u8>) {
+        self.memory
+            .get_or_insert_with(HashMap::new)
+            .insert(name.into(), data);
+    }
+
+    /// Provide the endings of a stem type.
+    pub fn set_endings(&self, stemtype: u32, mut list: Vec<Piece>) {
+        for e in &mut list {
+            e.stemtype = stemtype;
+        }
+        self.endings.borrow_mut().insert(stemtype, Rc::new(list));
+    }
+
+    /// Provide the indices of stems, which replace those loaded before.
+    pub fn set_stems(&mut self, nouns: Vec<u8>, verbs: Vec<u8>) {
+        self.noun_stems = OnceCell::from(StemIndex::build(nouns));
+        self.verb_stems = OnceCell::from(LineIndex::new(verbs));
     }
 
     pub fn path(&self, name: &str) -> PathBuf {
@@ -81,7 +120,13 @@ impl Library {
     }
 
     pub fn read(&self, name: &str) -> io::Result<Vec<u8>> {
-        read_file(&self.path(name))
+        match &self.memory {
+            Some(files) => files
+                .get(name)
+                .cloned()
+                .ok_or(io::ErrorKind::NotFound.into()),
+            None => read_file(&self.path(name)),
+        }
     }
 
     /// Read a file the library can do without, with a warning if it is not
@@ -122,8 +167,8 @@ impl Library {
             return e.clone();
         }
         let name = String::from_utf8_lossy(self.keys.stemtype_name(stemtype)).into_owned();
-        let path = self.path(&format!("endtables/out/{name}.out"));
-        let mut list = read_file(&path)
+        let mut list = self
+            .read(&format!("endtables/out/{name}.out"))
             .and_then(|d| endfile::decode(&d))
             .unwrap_or_else(|e| {
                 eprintln!("morpheus: no endings for {name}: {e}");
@@ -165,7 +210,12 @@ impl Library {
             .find(s, compare)
     }
 
-    /// The list of verbs that occur only in compounds, if there is one.
+    /// Provide the list of compound verbs.
+    pub fn set_compounds(&mut self, lines: Vec<u8>) {
+        self.compound_verbs = OnceCell::from(LineIndex::new(lines));
+    }
+
+    /// The lemma of a compound verb such as `a)na/-lu/w`, if it is listed.
     pub fn compound_verb(&self, s: &[u8]) -> Option<&[u8]> {
         let mut bare = s.into();
         greek::strip_quantity(&mut bare);
