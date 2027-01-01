@@ -72,6 +72,26 @@ test('Latin descriptions', async () => {
   assert.ok(latin.analyze('Virumque').some((a) => a.lemma === 'vir'));
 });
 
+test('irregular nouns are not adjectives', async () => {
+  const words = {
+    greek: [
+      ['παῖδες', 'παῖς', 'noun'], ['γυναῖκες', 'γυνή', 'noun'], ['ἑνός', 'εἷς', 'numeral'],
+      ['τίνος', 'τίς', 'pronoun'], ['πάντων', 'πᾶς', 'adjective'], ['ἀγαθός', 'ἀγαθός', 'adjective'],
+    ],
+    latin: [
+      ['capite', 'caput', 'noun'], ['deus', 'deus', 'noun'], ['nihil', 'nihil', 'noun'],
+      ['alius', 'alius', 'adjective'], ['veteris', 'vetus', 'adjective'],
+    ],
+  };
+  for (const [language, list] of Object.entries(words)) {
+    const analyzer = await load(language, { size: 'full' });
+    for (const [word, lemma, pos] of list) {
+      const found = analyzer.analyze(word).filter((a) => a.lemma === lemma).map((a) => a.pos);
+      assert.deepEqual([...new Set(found)], [pos], word);
+    }
+  }
+});
+
 test('odd input', async () => {
   const latin = await load('latin');
   for (const word of ['', ' ', 'xyzzy', 'a b', '語', 'a\nb', '\t', 'a'.repeat(1000), '-', "'", '!']) {

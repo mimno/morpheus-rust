@@ -80,9 +80,21 @@ const CLASSES = {
   relative: 'pronoun', reflex: 'pronoun',
 };
 
-function partOfSpeech(kind, type, form) {
+// Irregular declensions that Morpheus marks as those of nouns and adjectives
+// both. Their words are nouns, but for a few.
+const IRREGULAR_NOUNS = new Set(['irreg_decl3', 'irreg_nom2', 'irreg_nom3']);
+const EXCEPTIONS = {
+  'ei(=s': 'numeral', 'ti/s': 'pronoun', tis: 'pronoun', 'dei=na': 'pronoun',
+  alter: 'adjective', alius: 'adjective',
+  nihil: 'noun', nil: 'noun', fas: 'noun', nefas: 'noun',
+};
+
+function partOfSpeech(kind, type, form, lemma) {
   if (kind === 'v') return form.mood === 'participle' ? 'participle' : 'verb';
   const name = type.split(',')[0];
+  const exception = EXCEPTIONS[lemma.replace(/[_^]/g, '')];
+  if (exception && kind === 'a') return exception;
+  if (IRREGULAR_NOUNS.has(name)) return 'noun';
   if (CLASSES[name]) return CLASSES[name];
   if (/pron/.test(name)) return 'pronoun';
   return kind === 'a' ? 'adjective' : 'noun';
@@ -107,7 +119,7 @@ function describe(line, show) {
     gender: names(GENDERS, field(25, 4)),
     degree: DEGREES[field(23, 2)],
   };
-  a.pos = partOfSpeech(kind, type, grammar);
+  a.pos = partOfSpeech(kind, type, grammar, name);
   for (const [k, v] of Object.entries(grammar)) if (v?.length !== 0 && v) a[k] = v;
   a.dialects = list(dialects);
   a.features = list(features);
